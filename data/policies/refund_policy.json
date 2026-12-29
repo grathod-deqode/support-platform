@@ -1,0 +1,14 @@
+
+{
+  "code": "RET-01",
+  "version": "1.0",
+  "valid_from": "2026-01-01",
+  "valid_until": "2026-12-31",
+  "country": "IN",
+  "category": "general",
+  "rules": {
+    "faulty_item": "eligible_for_refund_review",
+    "changed_mind": "subject_to_category_return_window",
+    "missing_order": "manual_review"
+  }
+}

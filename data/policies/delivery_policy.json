@@ -1,0 +1,14 @@
+
+{
+  "code": "DEL-01",
+  "version": "1.0",
+  "valid_from": "2026-01-01",
+  "valid_until": "2026-12-31",
+  "country": "IN",
+  "category": "delivery",
+  "rules": {
+    "delayed_delivery": "check_courier",
+    "lost_delivery": "escalate",
+    "missing_tracking": "request_courier_verification"
+  }
+}

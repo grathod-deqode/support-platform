@@ -1,0 +1,73 @@
+
+[
+  {
+    "ticket_id": "T001",
+    "customer_id": "C001",
+    "order_number": "4512",
+    "message": "My parcel has not arrived yet. Please check the delivery status.",
+    "category": "delivery"
+  },
+  {
+    "ticket_id": "T002",
+    "customer_id": "C002",
+    "order_number": "4513",
+    "message": "I received a damaged product. I want a refund.",
+    "category": "refund"
+  },
+  {
+    "ticket_id": "T003",
+    "customer_id": "C003",
+    "order_number": "4514",
+    "message": "The product overheated while charging. I am worried about safety.",
+    "category": "safety"
+  },
+  {
+    "ticket_id": "T004",
+    "customer_id": "C004",
+    "order_number": "4515",
+    "message": "I want to cancel my order. It has not been shipped yet.",
+    "category": "cancellation"
+  },
+  {
+    "ticket_id": "T005",
+    "customer_id": "C005",
+    "order_number": "4516",
+    "message": "My payment was deducted but the order was not confirmed.",
+    "category": "payment"
+  },
+  {
+    "ticket_id": "T006",
+    "customer_id": "C006",
+    "order_number": "4517",
+    "message": "The delivery is delayed by five days. Please help.",
+    "category": "delivery"
+  },
+  {
+    "ticket_id": "T007",
+    "customer_id": "C007",
+    "order_number": "4518",
+    "message": "I received the wrong product. I want to return it.",
+    "category": "refund"
+  },
+  {
+    "ticket_id": "T008",
+    "customer_id": "C008",
+    "order_number": "4519",
+    "message": "The product has a burning smell when I turn it on.",
+    "category": "safety"
+  },
+  {
+    "ticket_id": "T009",
+    "customer_id": "C009",
+    "order_number": "4520",
+    "message": "Please cancel my order and confirm the cancellation.",
+    "category": "cancellation"
+  },
+  {
+    "ticket_id": "T010",
+    "customer_id": "C010",
+    "order_number": "4521",
+    "message": "I was charged twice for the same order.",
+    "category": "payment"
+  }
+]

@@ -1,0 +1,14 @@
+
+{
+  "code": "SAF-01",
+  "version": "1.0",
+  "valid_from": "2026-01-01",
+  "valid_until": "2026-12-31",
+  "country": "IN",
+  "category": "safety",
+  "rules": {
+    "product_injury": "immediate_human_escalation",
+    "unsafe_product": "stop_automated_resolution",
+    "safety_complaint": "priority_escalation"
+  }
+}
