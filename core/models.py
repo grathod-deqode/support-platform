@@ -39,3 +39,25 @@ class RefundDecision:
     amount: Decimal
     reason: str
     requires_manual_review: bool
+
+
+@dataclass
+class RefundProposal:
+    proposal_id: str
+    order_number: str
+    customer_id: str
+    amount: Decimal
+    reason: str
+    rule_code: str
+    status: str
+    created_at: datetime
+
+
+@dataclass
+class TicketEscalation:
+    ticket_id: str
+    assigned_to: str | None
+    team: str
+    reason: str
+    status: str
+    created_at: datetime
