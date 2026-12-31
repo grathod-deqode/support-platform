@@ -3,8 +3,14 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Header, HTTPException
+from sqlalchemy.orm import Session
 
 from app.dependencies import require_roles
+from app.refund_storage import (
+    create_refund_proposal_idempotent,
+    decide_refund_proposal,
+    get_order,
+)
 from app.schemas import (
     RefundCheckRequest,
     RefundCheckResponse,
@@ -13,14 +19,9 @@ from app.schemas import (
     RefundProposalDecisionResponse,
     RefundProposalResponse,
 )
-from app.storage import (
-    create_audit_log,
-    create_refund_proposal_idempotent,
-    decide_refund_proposal,
-    get_order,
-)
 from core.models import Policy
 from core.refund import calculate_refund
+from database.connection import get_db
 
 
 router = APIRouter(prefix="/refunds", tags=["Refunds"])
@@ -61,8 +62,9 @@ def calculate_refund_decision(request, order):
 def check_refund_eligibility(
     request: RefundCheckRequest,
     current_user: dict = Depends(require_roles("agent", "admin")),
+    db: Session = Depends(get_db),
 ):
-    order = get_order(request.order_number)
+    order = get_order(db, request.order_number)
 
     if order is None:
         raise HTTPException(
@@ -85,13 +87,14 @@ def check_refund_eligibility(
 def create_new_refund_proposal(
     request: RefundProposalCreateRequest,
     current_user: dict = Depends(require_roles("agent", "admin")),
+    db: Session = Depends(get_db),
     idempotency_key: str = Header(
         min_length=1,
         max_length=100,
         alias="Idempotency-Key",
     ),
 ):
-    order = get_order(request.order_number)
+    order = get_order(db, request.order_number)
 
     if order is None:
         raise HTTPException(
@@ -124,6 +127,7 @@ def create_new_refund_proposal(
     )
 
     proposal, created = create_refund_proposal_idempotent(
+        db=db,
         order=order,
         amount=decision.amount,
         reason=decision.reason,
@@ -137,14 +141,6 @@ def create_new_refund_proposal(
         raise HTTPException(
             status_code=409,
             detail="Idempotency key was already used with a different request",
-        )
-
-    if created:
-        create_audit_log(
-            user_id=current_user["user_id"],
-            action="refund_proposal_created",
-            resource="refund_proposal",
-            resource_id=proposal.proposal_id,
         )
 
     return RefundProposalResponse(
@@ -168,10 +164,13 @@ def decide_refund_proposal_endpoint(
     proposal_id: str,
     request: RefundProposalDecisionRequest,
     current_user: dict = Depends(require_roles("approver", "admin")),
+    db: Session = Depends(get_db),
 ):
     proposal, updated = decide_refund_proposal(
+        db=db,
         proposal_id=proposal_id,
         decision=request.decision,
+        user_id=current_user["user_id"],
     )
 
     if proposal is None:
@@ -185,13 +184,6 @@ def decide_refund_proposal_endpoint(
             status_code=409,
             detail=f"Refund proposal already has status: {proposal.status}",
         )
-
-    create_audit_log(
-        user_id=current_user["user_id"],
-        action=f"refund_proposal_{proposal.status}",
-        resource="refund_proposal",
-        resource_id=proposal.proposal_id,
-    )
 
     return RefundProposalDecisionResponse(
         proposal_id=proposal.proposal_id,

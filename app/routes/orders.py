@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
 from app.dependencies import get_current_user
 from app.schemas import OrderResponse
-from app.storage import get_order
+from database.connection import get_db
+from database.models import OrderModel
 
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
@@ -12,8 +14,9 @@ router = APIRouter(prefix="/orders", tags=["Orders"])
 def get_order_details(
     order_id: str,
     current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-    order = get_order(order_id)
+    order = db.get(OrderModel, order_id)
 
     if order is None:
         raise HTTPException(
