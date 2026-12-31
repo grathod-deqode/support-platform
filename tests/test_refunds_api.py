@@ -1,19 +1,11 @@
-import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
-from app import storage
 from app.main import app
+from database.models import RefundProposalModel
 
 client = TestClient(app)
-
-
-@pytest.fixture(autouse=True)
-def reset_refund_proposals():
-    storage.refund_proposals.clear()
-    storage.refund_idempotency_records.clear()
-    storage.next_proposal_number = 1
-    storage.audit_logs.clear()
-    storage.next_audit_number = 1
 
 
 def get_headers(user_id="AGENT101", password="Agent@123"):
@@ -49,6 +41,10 @@ def create_test_proposal():
         headers=get_headers(),
         json=refund_request(),
     )
+
+
+def get_proposal_count(db_session: Session) -> int:
+    return db_session.scalar(select(func.count()).select_from(RefundProposalModel))
 
 
 def test_faulty_product_refund_check():
@@ -98,7 +94,7 @@ def test_refund_check_missing_order():
     assert response.json()["detail"] == "Order not found"
 
 
-def test_create_eligible_refund_proposal():
+def test_create_eligible_refund_proposal(db_session: Session):
     response = create_test_proposal()
 
     assert response.status_code == 201
@@ -113,10 +109,13 @@ def test_create_eligible_refund_proposal():
     assert data["rule_code"] == "RET-01"
     assert data["status"] == "pending"
 
-    assert "RP001" in storage.refund_proposals
+    proposal = db_session.get(RefundProposalModel, "RP001")
+    assert proposal is not None
 
 
-def test_same_idempotency_key_returns_same_refund_proposal():
+def test_same_idempotency_key_returns_same_refund_proposal(
+    db_session: Session,
+):
     headers = get_headers()
     headers["Idempotency-Key"] = "refund-key-001"
 
@@ -139,10 +138,12 @@ def test_same_idempotency_key_returns_same_refund_proposal():
 
     assert first_response.json()["proposal_id"] == second_response.json()["proposal_id"]
 
-    assert len(storage.refund_proposals) == 1
+    assert get_proposal_count(db_session) == 1
 
 
-def test_same_idempotency_key_with_different_request_returns_conflict():
+def test_same_idempotency_key_with_different_request_returns_conflict(
+    db_session: Session,
+):
     headers = get_headers()
     headers["Idempotency-Key"] = "refund-key-002"
 
@@ -163,10 +164,12 @@ def test_same_idempotency_key_with_different_request_returns_conflict():
 
     assert first_response.status_code == 201
     assert second_response.status_code == 409
-    assert len(storage.refund_proposals) == 1
+    assert get_proposal_count(db_session) == 1
 
 
-def test_different_idempotency_keys_create_separate_refund_proposals():
+def test_different_idempotency_keys_create_separate_refund_proposals(
+    db_session: Session,
+):
     first_headers = get_headers()
     first_headers["Idempotency-Key"] = "refund-key-003"
 
@@ -190,10 +193,10 @@ def test_different_idempotency_keys_create_separate_refund_proposals():
 
     assert first_response.json()["proposal_id"] != second_response.json()["proposal_id"]
 
-    assert len(storage.refund_proposals) == 2
+    assert get_proposal_count(db_session) == 2
 
 
-def test_refund_proposal_without_idempotency_key():
+def test_refund_proposal_without_idempotency_key(db_session: Session):
     headers = get_headers()
     headers.pop("Idempotency-Key")
 
@@ -204,10 +207,10 @@ def test_refund_proposal_without_idempotency_key():
     )
 
     assert response.status_code == 422
-    assert len(storage.refund_proposals) == 0
+    assert get_proposal_count(db_session) == 0
 
 
-def test_ineligible_refund_proposal_not_created():
+def test_ineligible_refund_proposal_not_created(db_session: Session):
     request_data = refund_request()
     request_data["request_date"] = "2027-01-05T10:00:00"
 
@@ -218,11 +221,11 @@ def test_ineligible_refund_proposal_not_created():
     )
 
     assert response.status_code == 422
-    assert "RP001" not in storage.refund_proposals
-    assert len(storage.refund_proposals) == 0
+    assert db_session.get(RefundProposalModel, "RP001") is None
+    assert get_proposal_count(db_session) == 0
 
 
-def test_refund_proposal_missing_order():
+def test_refund_proposal_missing_order(db_session: Session):
     response = client.post(
         "/refunds/proposals",
         headers=get_headers(),
@@ -231,10 +234,10 @@ def test_refund_proposal_missing_order():
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Order not found"
-    assert len(storage.refund_proposals) == 0
+    assert get_proposal_count(db_session) == 0
 
 
-def test_approve_refund_proposal():
+def test_approve_refund_proposal(db_session: Session):
     proposal_response = create_test_proposal()
     proposal_id = proposal_response.json()["proposal_id"]
 
@@ -252,10 +255,11 @@ def test_approve_refund_proposal():
     assert data["decision"] == "approved"
     assert data["amount"] == "1200.00"
 
-    assert storage.refund_proposals[proposal_id].status == "approved"
+    proposal = db_session.get(RefundProposalModel, proposal_id)
+    assert proposal.status == "approved"
 
 
-def test_reject_refund_proposal():
+def test_reject_refund_proposal(db_session: Session):
     proposal_response = create_test_proposal()
     proposal_id = proposal_response.json()["proposal_id"]
 
@@ -272,10 +276,13 @@ def test_reject_refund_proposal():
     assert data["proposal_id"] == proposal_id
     assert data["decision"] == "rejected"
 
-    assert storage.refund_proposals[proposal_id].status == "rejected"
+    proposal = db_session.get(RefundProposalModel, proposal_id)
+    assert proposal.status == "rejected"
 
 
-def test_already_decided_proposal_cannot_be_decided_again():
+def test_already_decided_proposal_cannot_be_decided_again(
+    db_session: Session,
+):
     proposal_response = create_test_proposal()
     proposal_id = proposal_response.json()["proposal_id"]
 
@@ -296,7 +303,8 @@ def test_already_decided_proposal_cannot_be_decided_again():
     assert second_response.status_code == 409
     assert "already has status: approved" in second_response.json()["detail"]
 
-    assert storage.refund_proposals[proposal_id].status == "approved"
+    proposal = db_session.get(RefundProposalModel, proposal_id)
+    assert proposal.status == "approved"
 
 
 def test_decide_missing_refund_proposal():
@@ -310,7 +318,7 @@ def test_decide_missing_refund_proposal():
     assert response.json()["detail"] == "Refund proposal not found"
 
 
-def test_invalid_refund_proposal_decision():
+def test_invalid_refund_proposal_decision(db_session: Session):
     proposal_response = create_test_proposal()
     proposal_id = proposal_response.json()["proposal_id"]
 
@@ -321,7 +329,9 @@ def test_invalid_refund_proposal_decision():
     )
 
     assert response.status_code == 422
-    assert storage.refund_proposals[proposal_id].status == "pending"
+
+    proposal = db_session.get(RefundProposalModel, proposal_id)
+    assert proposal.status == "pending"
 
 
 def test_customer_cannot_check_refund():

@@ -1,7 +1,8 @@
 from fastapi.testclient import TestClient
 
-import app.storage as storage
 from app.main import app
+from database.models import OrderModel
+
 
 client = TestClient(app)
 
@@ -48,22 +49,18 @@ def test_get_missing_order():
     assert response.json()["detail"] == "Order not found"
 
 
-def test_customer_cannot_access_another_customers_order():
-    original_customer_id = storage.orders["4512"].customer_id
+def test_customer_cannot_access_another_customers_order(db_session):
+    order = db_session.get(OrderModel, "4512")
+    order.customer_id = "C999"
+    db_session.flush()
 
-    try:
-        storage.orders["4512"].customer_id = "C999"
+    response = client.get(
+        "/orders/4512",
+        headers=get_headers(),
+    )
 
-        response = client.get(
-            "/orders/4512",
-            headers=get_headers(),
-        )
-
-        assert response.status_code == 404
-        assert response.json()["detail"] == "Order not found"
-
-    finally:
-        storage.orders["4512"].customer_id = original_customer_id
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Order not found"
 
 
 def test_agent_can_access_order():
