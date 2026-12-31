@@ -13,6 +13,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    env:
+      JWT_SECRET_KEY: ci-test-secret-key-not-for-production
+      JWT_ACCESS_TOKEN_EXPIRE_MINUTES: 30
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
